@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { FiPlus, FiEdit2, FiTrash2, FiSearch, FiUpload, FiX } from 'react-icons/fi';
+import { FiPlus, FiEdit2, FiTrash2, FiSearch, FiUpload } from 'react-icons/fi';
 import { getProducts, deleteProduct, createProduct, updateProduct, getProductById } from '../../services/productService';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import Spinner from '../../components/common/Spinner';
@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import { TableRowSkeleton } from '../../components/common/LoadingSkeleton';
 
 const CATEGORIES = ['Electronics', 'Clothing', 'Books', 'Home & Kitchen', 'Sports', 'Beauty', 'Toys', 'Automotive'];
+const CLOTHING_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 const PLACEHOLDER = 'https://placehold.co/60x60?text=No+Image';
 
 export function AdminProductList() {
@@ -86,7 +87,7 @@ export function AdminProductList() {
             ) : filtered.map(p => (
               <tr key={p._id}>
                 <td>
-                  <img src={p.imageUrls || PLACEHOLDER} alt={p.name} style={{ width: '48px', height: '48px', objectFit: 'cover', borderRadius: 'var(--radius)' }} onError={e => { e.target.src = PLACEHOLDER; }} />
+                  <img src={p.images?.[0] || p.imageUrls || PLACEHOLDER} alt={p.name} style={{ width: '48px', height: '48px', objectFit: 'cover', borderRadius: 'var(--radius)' }} onError={e => { e.target.src = PLACEHOLDER; }} />
                 </td>
                 <td style={{ fontWeight: 600, maxWidth: '200px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</td>
                 <td><span className="badge badge-gray">{p.category}</span></td>
@@ -131,18 +132,25 @@ export function AdminProductForm() {
   const fileRef = useRef();
 
   const [form, setForm] = useState({ name: '', description: '', price: '', category: '', stock: '' });
-  const [imageFile, setImageFile] = useState(null);
-  const [imagePreview, setImagePreview] = useState('');
+  const [imageFiles, setImageFiles] = useState([]);
+  const [imagePreviews, setImagePreviews] = useState([]);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(isEdit);
+
+  useEffect(() => () => {
+    imagePreviews.forEach(src => {
+      if (src.startsWith('blob:')) URL.revokeObjectURL(src);
+    });
+  }, [imagePreviews]);
 
   useEffect(() => {
     if (isEdit) {
       getProductById(id)
         .then(({ data }) => {
-          setForm({ name: data.name, description: data.description, price: data.price, category: data.category, stock: data.stock });
-          setImagePreview(data.imageUrls || '');
+        setImageFiles([]);
+        setForm({ name: data.name, description: data.description, price: data.price, category: data.category, stock: data.stock, sizes: data.sizes || [] });
+        setImagePreviews(data.images?.length ? data.images : data.imageUrls ? [data.imageUrls] : []);
         })
         .catch(() => toast.error('Failed to load product'))
         .finally(() => setFetching(false));
@@ -156,18 +164,21 @@ export function AdminProductForm() {
     if (!form.price || isNaN(form.price) || Number(form.price) <= 0) e.price = 'Valid price is required';
     if (!form.category) e.category = 'Category is required';
     if (form.stock === '' || isNaN(form.stock) || Number(form.stock) < 0) e.stock = 'Valid stock quantity is required';
-    if (!isEdit && !imageFile) e.image = 'Product image is required';
+    if (!isEdit && !imageFiles.length) e.images = 'At least one product photo is required';
+    if (form.category === 'Clothing' && !form.sizes?.length) e.sizes = 'Select at least one available size';
     setErrors(e);
     return Object.keys(e).length === 0;
   };
 
   const handleImageChange = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/')) { toast.error('Please select an image file'); return; }
-    if (file.size > 5 * 1024 * 1024) { toast.error('Image must be under 5MB'); return; }
-    setImageFile(file);
-    setImagePreview(URL.createObjectURL(file));
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    if (files.length > 8) { toast.error('You can upload up to 8 photos'); e.target.value = ''; return; }
+    if (files.some(file => !file.type.startsWith('image/'))) { toast.error('Please select image files only'); e.target.value = ''; return; }
+    if (files.some(file => file.size > 5 * 1024 * 1024)) { toast.error('Each image must be under 5MB'); e.target.value = ''; return; }
+    setImageFiles(files);
+    setImagePreviews(files.map(file => URL.createObjectURL(file)));
+    e.target.value = '';
   };
 
   const handleSubmit = async (e) => {
@@ -181,7 +192,8 @@ export function AdminProductForm() {
       fd.append('price', form.price);
       fd.append('category', form.category);
       fd.append('stock', form.stock);
-      if (imageFile) fd.append('image', imageFile);
+      fd.append('sizes', JSON.stringify(form.category === 'Clothing' ? form.sizes || [] : []));
+      imageFiles.forEach(file => fd.append('images', file));
 
       if (isEdit) {
         await updateProduct(id, fd);
@@ -209,42 +221,39 @@ export function AdminProductForm() {
 
       <div className="card" style={{ padding: '1.75rem' }}>
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.125rem' }}>
-          {/* Image upload */}
+          {/* Product photos */}
           <div className="form-group">
-            <label className="form-label">Product Image {!isEdit && <span style={{ color: 'var(--danger)' }}>*</span>}</label>
+            <label className="form-label">Product Photos {!isEdit && <span style={{ color: 'var(--danger)' }}>*</span>}</label>
             <div
               onClick={() => fileRef.current?.click()}
               style={{
-                border: `2px dashed ${errors.image ? 'var(--danger)' : 'var(--gray-300)'}`,
+                border: `2px dashed ${errors.images ? 'var(--danger)' : 'var(--gray-300)'}`,
                 borderRadius: 'var(--radius-lg)', padding: '1.5rem', textAlign: 'center',
                 cursor: 'pointer', background: 'var(--gray-50)', transition: 'border-color .2s',
                 position: 'relative', minHeight: '140px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: '0.5rem',
               }}
               onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--primary)'}
-              onMouseLeave={e => e.currentTarget.style.borderColor = errors.image ? 'var(--danger)' : 'var(--gray-300)'}
+              onMouseLeave={e => e.currentTarget.style.borderColor = errors.images ? 'var(--danger)' : 'var(--gray-300)'}
             >
-              {imagePreview ? (
+              {imagePreviews.length ? (
                 <>
-                  <img src={imagePreview} alt="Preview" style={{ maxHeight: '120px', maxWidth: '100%', objectFit: 'contain', borderRadius: 'var(--radius)' }} />
-                  <button
-                    type="button"
-                    onClick={e => { e.stopPropagation(); setImageFile(null); setImagePreview(''); }}
-                    style={{ position: 'absolute', top: '0.5rem', right: '0.5rem', background: 'white', border: 'none', borderRadius: '50%', padding: '0.25rem', cursor: 'pointer', boxShadow: 'var(--shadow)', color: 'var(--danger)' }}
-                  >
-                    <FiX size={14} />
-                  </button>
-                  <p style={{ fontSize: '0.75rem', color: 'var(--gray-400)' }}>Click to change</p>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '0.5rem' }}>
+                    {imagePreviews.map((src, index) => (
+                      <img key={`${src}-${index}`} src={src} alt={`Product photo ${index + 1}`} style={{ width: '88px', height: '88px', objectFit: 'cover', borderRadius: 'var(--radius)' }} />
+                    ))}
+                  </div>
+                  <p style={{ fontSize: '0.75rem', color: 'var(--gray-400)' }}>Click to replace photos (up to 8)</p>
                 </>
               ) : (
                 <>
                   <FiUpload size={24} color="var(--gray-400)" />
-                  <p style={{ fontSize: '0.875rem', color: 'var(--gray-500)', fontWeight: 500 }}>Click to upload image</p>
-                  <p style={{ fontSize: '0.75rem', color: 'var(--gray-400)' }}>PNG, JPG, WEBP up to 5MB</p>
+                  <p style={{ fontSize: '0.875rem', color: 'var(--gray-500)', fontWeight: 500 }}>Click to upload product photos</p>
+                  <p style={{ fontSize: '0.75rem', color: 'var(--gray-400)' }}>PNG, JPG, WEBP · up to 8 photos · 5MB each</p>
                 </>
               )}
             </div>
-            <input ref={fileRef} type="file" accept="image/*" onChange={handleImageChange} style={{ display: 'none' }} />
-            {errors.image && <span className="form-error">{errors.image}</span>}
+            <input ref={fileRef} type="file" accept="image/*" multiple onChange={handleImageChange} style={{ display: 'none' }} />
+            {errors.images && <span className="form-error">{errors.images}</span>}
           </div>
 
           {/* Name */}
@@ -265,7 +274,7 @@ export function AdminProductForm() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '1rem' }}>
             <div className="form-group">
               <label className="form-label">Category <span style={{ color: 'var(--danger)' }}>*</span></label>
-              <select className={`form-select ${errors.category ? 'error' : ''}`} value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
+              <select className={`form-select ${errors.category ? 'error' : ''}`} value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value, sizes: e.target.value === 'Clothing' ? f.sizes || [] : [] }))}>
                 <option value="">Select category</option>
                 {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
               </select>
@@ -282,6 +291,29 @@ export function AdminProductForm() {
               {errors.stock && <span className="form-error">{errors.stock}</span>}
             </div>
           </div>
+
+          {form.category === 'Clothing' && (
+            <div className="form-group">
+              <label className="form-label">Available Sizes <span style={{ color: 'var(--danger)' }}>*</span></label>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                {CLOTHING_SIZES.map(size => {
+                  const selected = form.sizes?.includes(size);
+                  return (
+                    <label key={size} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', border: `1px solid ${selected ? 'var(--primary)' : 'var(--gray-300)'}`, borderRadius: 'var(--radius)', padding: '0.5rem 0.75rem', cursor: 'pointer', background: 'white' }}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selected)}
+                        onChange={() => setForm(f => ({ ...f, sizes: selected ? f.sizes.filter(value => value !== size) : [...(f.sizes || []), size] }))}
+                      />
+                      {size}
+                    </label>
+                  );
+                })}
+              </div>
+              {errors.sizes && <span className="form-error">{errors.sizes}</span>}
+              <span style={{ fontSize: '0.75rem', color: 'var(--gray-400)' }}>The product stock quantity is shared across all selected sizes.</span>
+            </div>
+          )}
 
           <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', paddingTop: '0.5rem' }}>
             <button type="button" className="btn btn-ghost" onClick={() => navigate('/admin/products')}>Cancel</button>

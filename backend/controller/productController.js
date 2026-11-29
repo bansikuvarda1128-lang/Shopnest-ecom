@@ -1,6 +1,34 @@
 const Product = require("../model/product");
 const cloudinary = require('../config/cloudinary');
 
+const getImageFiles = (req) => [
+  ...(req.files?.images || []),
+  ...(req.files?.image || []),
+  ...(req.file ? [req.file] : []),
+];
+
+const uploadImages = async (files) => {
+  const uploaded = await Promise.all(
+    files.map((file) => cloudinary.uploader.upload(file.path))
+  );
+  return uploaded.map((image) => image.secure_url);
+};
+
+const parseSizes = (sizes) => {
+  if (Array.isArray(sizes)) return [...new Set(sizes.map((size) => String(size).trim()).filter(Boolean))];
+  if (typeof sizes !== "string" || !sizes.trim()) return [];
+
+  try {
+    const parsed = JSON.parse(sizes);
+    if (Array.isArray(parsed)) {
+      return [...new Set(parsed.map((size) => String(size).trim()).filter(Boolean))];
+    }
+  } catch {
+    return [...new Set(sizes.split(",").map((size) => size.trim()).filter(Boolean))];
+  }
+  return [];
+};
+
 const getProducts = async (req, res) => {
   try {
     const allProducts = await Product.find({});
@@ -27,18 +55,20 @@ const getProductById = async (req, res) => {
 
 const createProduct = async (req, res) => {
   try {
-    const { name, description, price, category, stock } = req.body;
+    const { name, description, price, category, stock, sizes } = req.body;
 
-    if (!name || !description || !price || !category || !stock) {
+    if (!name?.trim() || !description?.trim() || price === undefined || price === "" || !category || stock === undefined || stock === "") {
       return res.status(400).json({ message: "All fields are required: name, description, price, category, stock" });
     }
 
-    let imageUrl = '';
-    if (req.file) {
-      const result = await cloudinary.uploader.upload(req.file.path);
-      imageUrl = result.secure_url;
-    } else {
+    const imageFiles = getImageFiles(req);
+    if (!imageFiles.length) {
       return res.status(400).json({ message: "Product image is required" });
+    }
+    const productImages = await uploadImages(imageFiles);
+    const availableSizes = parseSizes(sizes);
+    if (category.trim().toLowerCase() === "clothing" && !availableSizes.length) {
+      return res.status(400).json({ message: "Select at least one available clothing size" });
     }
 
     const product = new Product({
@@ -47,7 +77,9 @@ const createProduct = async (req, res) => {
       price,
       category,
       stock,
-      imageUrls: imageUrl,
+      imageUrls: productImages[0],
+      images: productImages,
+      sizes: availableSizes,
     });
     const savedProduct = await product.save();
     res.status(201).json(savedProduct);
@@ -59,7 +91,7 @@ const createProduct = async (req, res) => {
 
 const updateProduct = async (req, res) => {
   try {
-    const { name, description, price, category, stock } = req.body;
+    const { name, description, price, category, stock, sizes } = req.body;
     const product = await Product.findById(req.params.id);
     if (product) {
       product.name = name || product.name;
@@ -67,9 +99,17 @@ const updateProduct = async (req, res) => {
       product.price = price || product.price;
       product.category = category || product.category;
       product.stock = stock !== undefined ? stock : product.stock;
-      if (req.file) {
-        const result = await cloudinary.uploader.upload(req.file.path);
-        product.imageUrls = result.secure_url;
+      const availableSizes = sizes === undefined ? product.sizes : parseSizes(sizes);
+      if (product.category.trim().toLowerCase() === "clothing" && !availableSizes?.length) {
+        return res.status(400).json({ message: "Select at least one available clothing size" });
+      }
+      product.sizes = availableSizes || [];
+
+      const imageFiles = getImageFiles(req);
+      if (imageFiles.length) {
+        const productImages = await uploadImages(imageFiles);
+        product.imageUrls = productImages[0];
+        product.images = productImages;
       }
       const updatedProduct = await product.save();
       res.json(updatedProduct);

@@ -164,7 +164,7 @@ export default function AdminOrders() {
                           <p style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--gray-400)', textTransform: 'uppercase', marginBottom: '0.375rem' }}>Items</p>
                           {order.items?.map((item, i) => (
                             <p key={i} style={{ fontSize: '0.8rem', color: 'var(--gray-700)' }}>
-                              {item.productId?.name || 'Product'} × {item.qty} = ₹{(item.price * item.qty).toLocaleString('en-IN')}
+                              {item.productId?.name || 'Product'}{item.size ? ` (${item.size})` : ''} × {item.qty} = ₹{(item.price * item.qty).toLocaleString('en-IN')}
                             </p>
                           ))}
                         </div>

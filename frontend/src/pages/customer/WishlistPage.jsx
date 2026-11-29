@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { FiTrash2, FiShoppingCart, FiHeart } from 'react-icons/fi';
 import { useWishlist } from '../../context/WishlistContext';
 import { useCart } from '../../context/CartContext';
@@ -7,11 +7,17 @@ import toast from 'react-hot-toast';
 const PLACEHOLDER = 'https://placehold.co/80x80?text=No+Image';
 
 export default function WishlistPage() {
+  const navigate = useNavigate();
   const { wishlist, removeFromWishlist } = useWishlist();
   const { addToCart } = useCart();
 
   const handleMoveToCart = (product) => {
     if (product.stock < 1) { toast.error('Product is out of stock'); return; }
+    if (product.sizes?.length) {
+      navigate(`/products/${product._id}`);
+      toast('Select a size to add this product to your cart');
+      return;
+    }
     addToCart(product, 1);
     removeFromWishlist(product._id);
     toast.success('Moved to cart!');
@@ -42,7 +48,7 @@ export default function WishlistPage() {
             <div key={product._id} className="card" style={{ padding: '1rem', display: 'flex', gap: '0.875rem', alignItems: 'center' }}>
               <Link to={`/products/${product._id}`} style={{ flexShrink: 0 }}>
                 <img
-                  src={product.imageUrls || PLACEHOLDER}
+                  src={product.images?.[0] || product.imageUrls || PLACEHOLDER}
                   alt={product.name}
                   style={{ width: '70px', height: '70px', objectFit: 'cover', borderRadius: 'var(--radius)' }}
                   onError={e => { e.target.src = PLACEHOLDER; }}
@@ -63,10 +69,10 @@ export default function WishlistPage() {
                   className="btn btn-primary btn-sm btn-icon"
                   onClick={() => handleMoveToCart(product)}
                   disabled={product.stock < 1}
-                  aria-label="Move to cart"
-                  data-tooltip="Add to Cart"
+                  aria-label={product.sizes?.length ? 'Select size' : 'Move to cart'}
+                  data-tooltip={product.sizes?.length ? 'Select size' : 'Add to Cart'}
                 >
-                  <FiShoppingCart size={15} />
+                  {product.sizes?.length ? 'Size' : <FiShoppingCart size={15} />}
                 </button>
                 <button
                   className="btn btn-ghost btn-sm btn-icon"

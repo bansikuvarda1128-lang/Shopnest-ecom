@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { FiHeart, FiShoppingCart, FiEye } from 'react-icons/fi';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 const PLACEHOLDER = 'https://placehold.co/400x300?text=No+Image';
 
 export default function ProductCard({ product }) {
+  const navigate = useNavigate();
   const { addToCart } = useCart();
   const { isWishlisted, toggleWishlist } = useWishlist();
 
@@ -16,6 +17,10 @@ export default function ProductCard({ product }) {
   const handleAddToCart = (e) => {
     e.preventDefault();
     if (product.stock < 1) return;
+    if (product.sizes?.length) {
+      navigate(`/products/${product._id}`);
+      return;
+    }
     addToCart(product, 1);
     toast.success(`${product.name} added to cart`);
   };
@@ -57,7 +62,7 @@ export default function ProductCard({ product }) {
         {/* Image */}
         <div style={{ height: '200px', overflow: 'hidden', background: 'var(--gray-100)' }}>
           <img
-            src={product.imageUrls || PLACEHOLDER}
+            src={product.images?.[0] || product.imageUrls || PLACEHOLDER}
             alt={product.name}
             style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform .3s' }}
             onError={e => { e.target.src = PLACEHOLDER; }}
@@ -94,7 +99,7 @@ export default function ProductCard({ product }) {
               aria-label="Add to cart"
             >
               <FiShoppingCart size={13} />
-              Add
+              {product.sizes?.length ? 'Select size' : 'Add'}
             </button>
           </div>
 

@@ -47,11 +47,16 @@ export default function CartPage() {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1.5rem' }} className="cart-grid">
           {/* Items */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            {cartItems.map(item => (
-              <div key={item._id} className="card" style={{ padding: '1rem', display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            {cartItems.map(item => {
+              const otherSizeQty = cartItems
+                .filter(cartItem => cartItem._id === item._id && (cartItem.selectedSize || '') !== (item.selectedSize || ''))
+                .reduce((sum, cartItem) => sum + cartItem.qty, 0);
+              const maxQty = item.stock - otherSizeQty;
+              return (
+              <div key={`${item._id}-${item.selectedSize || 'default'}`} className="card" style={{ padding: '1rem', display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
                 <Link to={`/products/${item._id}`}>
                   <img
-                    src={item.imageUrls || PLACEHOLDER}
+                    src={item.images?.[0] || item.imageUrls || PLACEHOLDER}
                     alt={item.name}
                     style={{ width: '80px', height: '80px', objectFit: 'cover', borderRadius: 'var(--radius)', flexShrink: 0 }}
                     onError={e => { e.target.src = PLACEHOLDER; }}
@@ -62,15 +67,16 @@ export default function CartPage() {
                     {item.name}
                   </Link>
                   <p style={{ fontSize: '0.75rem', color: 'var(--gray-400)', marginTop: '0.2rem' }}>{item.category}</p>
+                  {item.selectedSize && <p style={{ fontSize: '0.8rem', color: 'var(--gray-600)', marginTop: '0.2rem' }}>Size: {item.selectedSize}</p>}
                   <p style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--primary)', marginTop: '0.375rem' }}>
                     ₹{Number(item.price).toLocaleString('en-IN')}
                   </p>
                 </div>
                 {/* Qty controls */}
                 <div style={{ display: 'flex', alignItems: 'center', border: '1.5px solid var(--gray-200)', borderRadius: 'var(--radius)', overflow: 'hidden' }}>
-                  <button className="btn btn-ghost btn-icon" style={{ borderRadius: 0, width: '32px', height: '32px' }} onClick={() => updateQty(item._id, item.qty - 1)}><FiMinus size={13} /></button>
+                  <button className="btn btn-ghost btn-icon" style={{ borderRadius: 0, width: '32px', height: '32px' }} onClick={() => updateQty(item._id, item.qty - 1, item.selectedSize || '')}><FiMinus size={13} /></button>
                   <span style={{ width: '36px', textAlign: 'center', fontWeight: 700, fontSize: '0.875rem' }}>{item.qty}</span>
-                  <button className="btn btn-ghost btn-icon" style={{ borderRadius: 0, width: '32px', height: '32px' }} onClick={() => updateQty(item._id, item.qty + 1)} disabled={item.qty >= item.stock}><FiPlus size={13} /></button>
+                  <button className="btn btn-ghost btn-icon" style={{ borderRadius: 0, width: '32px', height: '32px' }} onClick={() => updateQty(item._id, item.qty + 1, item.selectedSize || '')} disabled={item.qty >= maxQty}><FiPlus size={13} /></button>
                 </div>
                 {/* Line total */}
                 <span style={{ fontWeight: 700, fontSize: '1rem', minWidth: '80px', textAlign: 'right' }}>
@@ -79,13 +85,13 @@ export default function CartPage() {
                 <button
                   className="btn btn-ghost btn-icon"
                   style={{ color: 'var(--danger)' }}
-                  onClick={() => { removeFromCart(item._id); toast.success('Item removed'); }}
+                  onClick={() => { removeFromCart(item._id, item.selectedSize || ''); toast.success('Item removed'); }}
                   aria-label="Remove item"
                 >
                   <FiTrash2 size={17} />
                 </button>
               </div>
-            ))}
+            );})}
 
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => { clearCart(); toast.success('Cart cleared'); }}>

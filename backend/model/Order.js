@@ -7,7 +7,8 @@ const orderSchema = mogoose.Schema({
         {
             productId: { type: mogoose.Schema.Types.ObjectId, ref: 'Product', required: true },   
             qty: { type: Number, required: true, min: 1 },
-            price: { type: Number, required: true, }
+            price: { type: Number, required: true, },
+            size: { type: String, default: '' }
         }
     ],
     totalPrice: { type: Number, required: true },

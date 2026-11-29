@@ -62,6 +62,7 @@ export default function CheckoutPage() {
         productId: item._id,
         qty: item.qty,
         price: item.price,
+        size: item.selectedSize || '',
       }));
       const { data } = await createOrder({
         items: orderItems,
@@ -104,6 +105,7 @@ export default function CheckoutPage() {
         productId: item._id,
         qty: item.qty,
         price: item.price,
+        size: item.selectedSize || '',
       }));
       const { data } = await createOrder({
         items: orderItems,
@@ -233,9 +235,10 @@ export default function CheckoutPage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem', maxHeight: '280px', overflowY: 'auto', marginBottom: '1rem' }}>
                 {cartItems.map(item => (
                   <div key={item._id} style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-                    <img src={item.imageUrls || PLACEHOLDER} alt={item.name} style={{ width: '44px', height: '44px', objectFit: 'cover', borderRadius: 'var(--radius)', flexShrink: 0 }} onError={e => { e.target.src = PLACEHOLDER; }} />
+                    <img src={item.images?.[0] || item.imageUrls || PLACEHOLDER} alt={item.name} style={{ width: '44px', height: '44px', objectFit: 'cover', borderRadius: 'var(--radius)', flexShrink: 0 }} onError={e => { e.target.src = PLACEHOLDER; }} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <p style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--gray-800)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.name}</p>
+                      {item.selectedSize && <p style={{ fontSize: '0.7rem', color: 'var(--gray-500)' }}>Size: {item.selectedSize}</p>}
                       <p style={{ fontSize: '0.75rem', color: 'var(--gray-400)' }}>Qty: {item.qty}</p>
                     </div>
                     <span style={{ fontSize: '0.875rem', fontWeight: 700 }}>₹{(item.price * item.qty).toLocaleString('en-IN')}</span>

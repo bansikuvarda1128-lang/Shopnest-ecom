@@ -197,7 +197,7 @@ export default function MyOrdersPage() {
                 {selected.items?.map((item, i) => (
                   <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.625rem', background: 'var(--gray-50)', borderRadius: 'var(--radius)', fontSize: '0.875rem' }}>
                     <div>
-                      <p style={{ fontWeight: 600 }}>{item.productId?.name || 'Product'}</p>
+                      <p style={{ fontWeight: 600 }}>{item.productId?.name || 'Product'}{item.size ? ` (${item.size})` : ''}</p>
                       <p style={{ color: 'var(--gray-400)', fontSize: '0.75rem' }}>Qty: {item.qty}</p>
                     </div>
                     <span style={{ fontWeight: 700 }}>₹{(item.price * item.qty).toLocaleString('en-IN')}</span>

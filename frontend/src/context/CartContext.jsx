@@ -20,29 +20,44 @@ export function CartProvider({ children }) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(cartItems));
   }, [cartItems]);
 
-  const addToCart = (product, qty = 1) => {
+  const addToCart = (product, qty = 1, selectedSize = '') => {
     setCartItems((prev) => {
-      const existing = prev.find((i) => i._id === product._id);
+      const productQty = prev
+        .filter((i) => i._id === product._id)
+        .reduce((sum, item) => sum + item.qty, 0);
+      const qtyToAdd = Math.min(qty, product.stock - productQty);
+      if (qtyToAdd < 1) return prev;
+
+      const existing = prev.find((i) => i._id === product._id && (i.selectedSize || '') === selectedSize);
       if (existing) {
         return prev.map((i) =>
-          i._id === product._id
-            ? { ...i, qty: Math.min(i.qty + qty, product.stock) }
+          i._id === product._id && (i.selectedSize || '') === selectedSize
+            ? { ...i, qty: i.qty + qtyToAdd }
             : i
         );
       }
-      return [...prev, { ...product, qty }];
+      return [...prev, { ...product, qty: qtyToAdd, selectedSize }];
     });
   };
 
-  const removeFromCart = (productId) => {
-    setCartItems((prev) => prev.filter((i) => i._id !== productId));
+  const removeFromCart = (productId, selectedSize = '') => {
+    setCartItems((prev) => prev.filter((i) => i._id !== productId || (i.selectedSize || '') !== selectedSize));
   };
 
-  const updateQty = (productId, qty) => {
-    if (qty < 1) return removeFromCart(productId);
-    setCartItems((prev) =>
-      prev.map((i) => (i._id === productId ? { ...i, qty } : i))
-    );
+  const updateQty = (productId, qty, selectedSize = '') => {
+    if (qty < 1) return removeFromCart(productId, selectedSize);
+    setCartItems((prev) => {
+      const item = prev.find((i) => i._id === productId && (i.selectedSize || '') === selectedSize);
+      if (!item) return prev;
+      const otherQty = prev
+        .filter((i) => i._id === productId && (i.selectedSize || '') !== selectedSize)
+        .reduce((sum, cartItem) => sum + cartItem.qty, 0);
+      const maxQty = item.stock - otherQty;
+      if (maxQty < 1) return prev.filter((i) => i !== item);
+      return prev.map((i) =>
+        i === item ? { ...i, qty: Math.min(qty, maxQty) } : i
+      );
+    });
   };
 
   const clearCart = () => setCartItems([]);

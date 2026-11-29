@@ -8,6 +8,8 @@ const productSchema = mongoose.Schema({
     category: { type: String,required: true },
     stock: { type: Number,required: true },
     imageUrls: { type: String, required: true },
+    images: { type: [String], default: [] },
+    sizes: { type: [String], default: [] },
     createdAt: { type: Date, default: Date.now },
     ratings: { type: Number, default: 0 },
     numOfReviews: { type: Number, default: 0 },

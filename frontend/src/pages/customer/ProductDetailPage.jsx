@@ -20,6 +20,8 @@ export default function ProductDetailPage() {
   const [loading, setLoading] = useState(true);
   const [qty, setQty] = useState(1);
   const [addedToCart, setAddedToCart] = useState(false);
+  const [selectedImage, setSelectedImage] = useState('');
+  const [selectedSize, setSelectedSize] = useState('');
 
   const { addToCart } = useCart();
   const { isWishlisted, toggleWishlist } = useWishlist();
@@ -28,9 +30,12 @@ export default function ProductDetailPage() {
     setLoading(true);
     setQty(1);
     setAddedToCart(false);
+    setSelectedSize('');
+    setSelectedImage('');
     Promise.all([getProductById(id), getProducts()])
       .then(([{ data: prod }, { data: all }]) => {
         setProduct(prod);
+        setSelectedImage(prod.images?.[0] || prod.imageUrls || '');
         setRelated(all.filter(p => p._id !== id && p.category === prod.category).slice(0, 4));
       })
       .catch(() => setProduct(null))
@@ -39,7 +44,11 @@ export default function ProductDetailPage() {
 
   const handleAddToCart = () => {
     if (!product || product.stock < 1) return;
-    addToCart(product, qty);
+    if (product.sizes?.length && !selectedSize) {
+      toast.error('Please select a size');
+      return;
+    }
+    addToCart(product, qty, selectedSize);
     setAddedToCart(true);
     toast.success(`${product.name} added to cart!`);
     setTimeout(() => setAddedToCart(false), 2500);
@@ -47,7 +56,11 @@ export default function ProductDetailPage() {
 
   const handleBuyNow = () => {
     if (!product || product.stock < 1) return;
-    addToCart(product, qty);
+    if (product.sizes?.length && !selectedSize) {
+      toast.error('Please select a size');
+      return;
+    }
+    addToCart(product, qty, selectedSize);
     navigate('/cart');
   };
 
@@ -65,6 +78,9 @@ export default function ProductDetailPage() {
 
   const wishlisted = isWishlisted(product._id);
   const inStock = product.stock > 0;
+  const productImages = product.images?.length ? product.images : product.imageUrls ? [product.imageUrls] : [];
+  const activeImage = productImages.includes(selectedImage) ? selectedImage : productImages[0];
+  const availableSizes = Array.isArray(product.sizes) ? product.sizes : [];
 
   return (
     <div className="page-enter">
@@ -82,14 +98,31 @@ export default function ProductDetailPage() {
 
         {/* Main grid */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '2rem' }} className="product-detail-grid">
-          {/* Image */}
-          <div className="card" style={{ overflow: 'hidden', padding: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '350px', background: 'white' }}>
-            <img
-              src={product.imageUrls || PLACEHOLDER}
-              alt={product.name}
-              style={{ maxHeight: '420px', maxWidth: '100%', objectFit: 'contain', borderRadius: 'var(--radius)' }}
-              onError={e => { e.target.src = PLACEHOLDER; }}
-            />
+          {/* Product gallery */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <div className="card" style={{ overflow: 'hidden', padding: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '350px', background: 'white' }}>
+              <img
+                src={activeImage || PLACEHOLDER}
+                alt={product.name}
+                style={{ maxHeight: '420px', maxWidth: '100%', objectFit: 'contain', borderRadius: 'var(--radius)' }}
+                onError={e => { e.target.src = PLACEHOLDER; }}
+              />
+            </div>
+            {productImages.length > 1 && (
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                {productImages.map((image, index) => (
+                  <button
+                    key={`${image}-${index}`}
+                    type="button"
+                    onClick={() => setSelectedImage(image)}
+                    aria-label={`View product photo ${index + 1}`}
+                    style={{ border: `2px solid ${activeImage === image ? 'var(--primary)' : 'var(--gray-200)'}`, borderRadius: 'var(--radius)', padding: '0.2rem', background: 'white', cursor: 'pointer' }}
+                  >
+                    <img src={image} alt="" style={{ width: '64px', height: '64px', objectFit: 'cover', display: 'block', borderRadius: 'var(--radius)' }} />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Info */}
@@ -130,6 +163,26 @@ export default function ProductDetailPage() {
                 <span style={{ color: 'var(--danger)', fontWeight: 600, fontSize: '0.875rem' }}>Out of Stock</span>
               )}
             </div>
+
+            {availableSizes.length > 0 && (
+              <div>
+                <h3 style={{ fontWeight: 600, fontSize: '0.9rem', marginBottom: '0.5rem', color: 'var(--gray-700)' }}>Select Size</h3>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  {availableSizes.map(size => (
+                    <button
+                      key={size}
+                      type="button"
+                      onClick={() => setSelectedSize(size)}
+                      aria-pressed={selectedSize === size}
+                      className="btn btn-sm"
+                      style={{ minWidth: '48px', border: `1.5px solid ${selectedSize === size ? 'var(--primary)' : 'var(--gray-300)'}`, background: selectedSize === size ? 'var(--primary)' : 'white', color: selectedSize === size ? 'white' : 'var(--gray-700)' }}
+                    >
+                      {size}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Description */}
             <div>
