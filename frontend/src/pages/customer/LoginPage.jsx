@@ -6,13 +6,13 @@ import toast from 'react-hot-toast';
 import Spinner from '../../components/common/Spinner';
 
 export default function LoginPage() {
-  const [form, setForm] = useState({ email: '', password: '' });
+  const location = useLocation();
+  const [form, setForm] = useState({ email: location.state?.email || '', password: '' });
   const [errors, setErrors] = useState({});
   const [showPass, setShowPass] = useState(false);
-  const { login, loading, isAuthenticated } = useAuth();
+  const { login, loading, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
-  const from = location.state?.from?.pathname || '/';
+  const from = location.state?.from?.pathname || (user?.role === 'admin' ? '/admin' : '/');
 
   if (isAuthenticated) { navigate(from, { replace: true }); return null; }
 
@@ -31,7 +31,7 @@ export default function LoginPage() {
     try {
       const user = await login(form.email, form.password);
       toast.success(`Welcome back, ${user.name}!`);
-      navigate(from, { replace: true });
+      navigate(user.role === 'admin' ? '/admin' : from, { replace: true });
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Invalid email or password');
     }

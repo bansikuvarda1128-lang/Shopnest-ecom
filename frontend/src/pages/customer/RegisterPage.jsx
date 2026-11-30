@@ -61,7 +61,13 @@ export default function RegisterPage() {
       toast.success(`Welcome to ShopNest, ${user.name}!`);
       navigate('/');
     } catch (err) {
-      toast.error(err?.response?.data?.message || 'Registration failed');
+      const message = err?.response?.data?.message;
+      if (message === 'User already exists') {
+        toast.error('An account with this email already exists. Please sign in.');
+        navigate('/login', { state: { email: form.email.trim() } });
+        return;
+      }
+      toast.error(message || 'Registration failed');
     }
   };
 
